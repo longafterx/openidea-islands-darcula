@@ -48,6 +48,8 @@ python3 scripts/validate.py
 
 Edit the generator, then rebuild. Validation checks both manifest entries, pinned hashes, reproducibility, supported tokens, aliases, source colors, and contrast thresholds.
 
+Maintainers can publish a signed release and open the marketplace update PR by pushing a version tag. See the [release instructions](README.zh-CN.md#发布新版本).
+
 ## Sources and compatibility
 
 See the original [color sources](docs/COLOR-SOURCES.md), the [Darcula Contrast source guide](docs/DARCULA-CONTRAST.md), and the separate token ledgers for [Islands Darcula](docs/TOKEN-MAPPING.md) and [Darcula Contrast](docs/DARCULA-CONTRAST-TOKEN-MAPPING.md).

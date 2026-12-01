@@ -1,0 +1,186 @@
+name: Publish theme
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.manifest.outputs.version }}
+      package: ${{ steps.manifest.outputs.package }}
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Validate generated themes
+        run: python3 scripts/validate.py
+
+      - name: Read version and release notes
+        id: manifest
+        shell: python
+        run: |
+          import os
+          import tomllib
+          from pathlib import Path
+
+          manifest = tomllib.loads(Path("plugin.toml").read_text())
+          version = manifest["version"]
+          if os.environ["GITHUB_REF_NAME"] != f"v{version}":
+              raise SystemExit(f"Expected tag v{version} for this manifest")
+          notes = manifest.get("change-notes", "").strip()
+          if not notes:
+              raise SystemExit("Add change-notes to plugin.toml before tagging")
+
+          Path("dist").mkdir(exist_ok=True)
+          Path("dist/release-notes.txt").write_text(notes + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"version={version}", file=output)
+              print(f"package={manifest['id']}-{version}.oiplugin", file=output)
+              print(f"prerelease={'-' in version.split('+')[0]}".lower(), file=output)
+
+      - name: Install the OpenIDEA packaging tool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          gh release download v0.1.40 --repo l0ng-ai/openidea --pattern openidea-plugin-linux-x86_64.gz
+          echo '24ee120405fabe75b7404fbe57d39091385fd5a06361103a22596d87212e8fa0  openidea-plugin-linux-x86_64.gz' | sha256sum --check
+          mkdir -p bin
+          gzip -dc openidea-plugin-linux-x86_64.gz > bin/openidea-plugin
+          chmod +x bin/openidea-plugin
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Check for a previous release attempt
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -r --arg tag "$GITHUB_REF_NAME" 'first(.[][] | select(.tag_name == $tag) |
+              if .draft then "draft" else "published" end) // "missing"')
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+
+      - name: Pack and sign the theme
+        if: steps.existing.outputs.state != 'published'
+        env:
+          OPENIDEA_SIGNING_KEY: ${{ secrets.OPENIDEA_SIGNING_KEY }}
+          PACKAGE: ${{ steps.manifest.outputs.package }}
+        run: |
+          : "${OPENIDEA_SIGNING_KEY:?Set the OPENIDEA_SIGNING_KEY repository secret}"
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$OPENIDEA_SIGNING_KEY" > "$key"
+          openidea-plugin pack . --key "$key" --publisher longafter --out "dist/$PACKAGE"
+          (cd dist && sha256sum "$PACKAGE" > SHA256SUMS)
+
+      - name: Reuse the published assets on a rerun
+        if: steps.existing.outputs.state == 'published'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ steps.manifest.outputs.package }}
+        run: gh release download "$GITHUB_REF_NAME" --dir dist --pattern "$PACKAGE" --pattern SHA256SUMS
+
+      - name: Verify package, checksum and registered signing key
+        id: verify
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ steps.manifest.outputs.package }}
+        run: |
+          sha256sum "$PACKAGE" | diff - SHA256SUMS
+          unzip -p "$PACKAGE" plugin.toml | cmp - ../plugin.toml
+          openidea-plugin check "$PACKAGE"
+          gh release download index --repo l0ng-ai/openidea-plugins --pattern index.json
+          openidea-plugin index .
+          echo "sha256=$(sha256sum "$PACKAGE" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the signed package and checksum
+        if: steps.existing.outputs.state != 'published'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ steps.manifest.outputs.package }}
+          PRERELEASE: ${{ steps.manifest.outputs.prerelease }}
+          RELEASE_STATE: ${{ steps.existing.outputs.state }}
+        run: |
+          metadata=(--title "Islands Darcula $GITHUB_REF_NAME" --notes-file dist/release-notes.txt "--prerelease=$PRERELEASE")
+          if [[ "$RELEASE_STATE" == draft ]]; then
+            gh release upload "$GITHUB_REF_NAME" "dist/$PACKAGE" dist/SHA256SUMS --clobber
+            gh release edit "$GITHUB_REF_NAME" "${metadata[@]}" --draft=false
+          else
+            gh release create "$GITHUB_REF_NAME" "dist/$PACKAGE" dist/SHA256SUMS --verify-tag "${metadata[@]}"
+          fi
+
+  marketplace:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          repository: l0ng-ai/openidea-plugins
+          ref: main
+          persist-credentials: false
+
+      - name: Append the verified release to the plugin entry
+        id: entry
+        shell: python
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          PACKAGE: ${{ needs.release.outputs.package }}
+          SHA256: ${{ needs.release.outputs.sha256 }}
+        run: |
+          import os
+          import tomllib
+          from pathlib import Path
+
+          path = Path("plugins/longafter.islands-darcula.toml")
+          entry = tomllib.loads(path.read_text())
+          version = os.environ["VERSION"]
+          release = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{version}"
+          package = f"{release}/{os.environ['PACKAGE']}"
+          checksum = os.environ["SHA256"]
+          expected = {"version": version, "package": package, "sha256": checksum}
+          for existing in entry["versions"]:
+              if existing["version"] == version:
+                  if existing != expected:
+                      raise SystemExit(f"Marketplace already lists different assets for {version}")
+                  break
+          else:
+              with path.open("a") as output:
+                  output.write(f'\n[[versions]]\nversion = "{version}"\npackage = "{package}"\nsha256 = "{checksum}"\n')
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("changed=true", file=output)
+
+      - name: Open or update the marketplace pull request
+        if: steps.entry.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ secrets.MARKETPLACE_TOKEN }}
+          push-to-fork: longafterx/openidea-plugins
+          base: main
+          branch: release/longafter.islands-darcula-${{ needs.release.outputs.version }}
+          add-paths: plugins/longafter.islands-darcula.toml
+          commit-message: List Islands Darcula ${{ github.ref_name }}
+          title: List Islands Darcula ${{ github.ref_name }}
+          body: |
+            Update `longafter.islands-darcula` to ${{ needs.release.outputs.version }}.
+            The package passed `openidea-plugin check` and signature verification against the marketplace index.
+
+            [Release and signed package](${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }})
