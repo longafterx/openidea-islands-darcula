@@ -237,8 +237,8 @@ Generated offline by `python3 scripts/generate.py`. `mapped` preserves a verifie
 | `--border-toggle` | `#5c5c5c` | approximation | `sources/jetbrains/ManyIslandsDarcula.theme.json` · `colors.ComponentBorder` | Reuses verified palette for a different host control/state. |
 | `--bg-toggle-knob` | `#bbbbbb` | approximation | `sources/jetbrains/ManyIslandsDarcula.theme.json` · `colors.ForegroundDefault` | Reuses verified palette for a different host control/state. |
 | `--focus-ring-soft` | `#366799` | mapped | `sources/jetbrains/ManyIslandsDarcula.theme.json` · `ui.Component.focusColor` |  |
-| `--scrollbar-thumb` | `#80808059` | mapped | `sources/jetbrains/ManyIslandsDarcula.theme.json` · `ui.ScrollBar.thumbColor` |  |
-| `--scrollbar-thumb-hover` | `#8080808c` | mapped | `sources/jetbrains/ManyIslandsDarcula.theme.json` · `ui.ScrollBar.hoverThumbColor` |  |
+| `--scrollbar-thumb` | `#f0f1f2` | approximation | `sources/jetbrains/expUI_dark.theme.json` · `colors.Gray13` | Opaque thumb stays visible over Git change markers in OpenIDEA's scrollbar. |
+| `--scrollbar-thumb-hover` | `#ffffff` | approximation | `sources/jetbrains/expUI_dark.theme.json` · `colors.Gray14` | Opaque thumb stays visible over Git change markers in OpenIDEA's scrollbar. |
 | `--bg-search-match` | `#155221` | mapped | `sources/jetbrains/DefaultColorSchemesManager.xml` · `Darcula/attributes/SEARCH_RESULT_ATTRIBUTES/BACKGROUND` |  |
 | `--bg-search-match-current` | `var(--bg-search-match)` | derived | `derived` · `--bg-search-match` | Same host role / shared palette. |
 | `--fg-search-match` | `var(--fg-editor)` | derived | `derived` · `--fg-editor` | Same host role / shared palette. |

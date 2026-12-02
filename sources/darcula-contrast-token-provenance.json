@@ -1864,19 +1864,19 @@
     "file": "theme"
   },
   "--scrollbar-thumb": {
-    "value": "#80808059",
-    "source": "sources/jetbrains/ManyIslandsDarcula.theme.json",
-    "key": "ui.ScrollBar.thumbColor",
-    "status": "mapped",
-    "note": "",
+    "value": "#f0f1f2",
+    "source": "sources/jetbrains/expUI_dark.theme.json",
+    "key": "colors.Gray13",
+    "status": "approximation",
+    "note": "Opaque thumb stays visible over Git change markers in OpenIDEA's scrollbar.",
     "file": "theme"
   },
   "--scrollbar-thumb-hover": {
-    "value": "#8080808c",
-    "source": "sources/jetbrains/ManyIslandsDarcula.theme.json",
-    "key": "ui.ScrollBar.hoverThumbColor",
-    "status": "mapped",
-    "note": "",
+    "value": "#ffffff",
+    "source": "sources/jetbrains/expUI_dark.theme.json",
+    "key": "colors.Gray14",
+    "status": "approximation",
+    "note": "Opaque thumb stays visible over Git change markers in OpenIDEA's scrollbar.",
     "file": "theme"
   },
   "--bg-search-match": {

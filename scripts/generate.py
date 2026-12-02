@@ -119,6 +119,10 @@ def build(contrast=False):
     }
     for token, key in ui_roles.items():
         from_ui(token, key)
+    if contrast:
+        for token, key in [("--scrollbar-thumb", "Gray13"), ("--scrollbar-thumb-hover", "Gray14")]:
+            from_named(token, key, "approximation",
+                       "Opaque thumb stays visible over Git change markers in OpenIDEA's scrollbar.")
     for token, key in {
         "--info": "Blue8", "--bg-toolbar-selected": "SelectionActive",
         "--bg-toolbar-selected-hover": "SelectionActiveLight",

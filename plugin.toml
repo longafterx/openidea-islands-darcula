@@ -1,7 +1,7 @@
 # Data-only Theme Plugin API; no executable module or permissions.
 id = "longafter.islands-darcula"
 name = "Islands Darcula"
-version = "0.3.0"
+version = "0.3.1"
 description = "JetBrains Islands Darcula for OpenIDEA, with optional Darcula Contrast editor colors."
 authors = ["longafter", "JetBrains (original colors)", "Gerry (reference theme)"]
 homepage = "https://github.com/longafterx/openidea-islands-darcula"
@@ -10,9 +10,7 @@ engines.openidea = "^1.2"
 categories = ["themes"]
 icon = "icon.svg"
 change-notes = """
-新增可选主题 Darcula Contrast。编辑器背景更深，PHP 变量和字段使用紫色，常见函数与方法调用使用金色。
-
-在 Settings → Appearance → Theme 中选择 Darcula Contrast，编辑器配色选择 Theme default，即可启用。
+修复 Darcula Contrast 主题中滚动条滑块与 Git 变更标记重叠时难以辨认的问题。滑块使用不透明浅灰色，鼠标悬停时显示为白色。
 """
 
 [[contributes.themes]]

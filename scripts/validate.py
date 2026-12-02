@@ -114,12 +114,17 @@ def validate_theme(decl, theme_id):
         rgb = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
         return sum(a * b for a, b in zip(rgb, [0.2126, 0.7152, 0.0722]))
 
-    for fg, bg, minimum in [
+    contrast_checks = [
         ("--fg", "--bg-app", 4.5), ("--fg-editor", "--bg-editor", 4.5),
         ("--fg-editor", "--bg-editor-selection", 4.5), ("--fg", "--bg-tree-selected", 4.0),
         ("--fg-tooltip", "--bg-tooltip", 4.0), ("--syn-comment", "--bg-editor", 3.0),
         ("--syn-string", "--bg-editor", 3.0),
-    ]:
+    ]
+    if contrast:
+        for thumb in ["--scrollbar-thumb", "--scrollbar-thumb-hover"]:
+            for surface in ["--bg-editor", "--gutter-added", "--gutter-modified", "--gutter-deleted"]:
+                contrast_checks.append((thumb, surface, 3.0))
+    for fg, bg, minimum in contrast_checks:
         a, b = sorted([luminance(resolve(fg)), luminance(resolve(bg))])
         ratio = (b + 0.05) / (a + 0.05)
         require(ratio >= minimum, f"Contrast below palette sanity threshold: {fg}/{bg} = {ratio:.2f}")
